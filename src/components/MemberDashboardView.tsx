@@ -243,17 +243,17 @@ export function MemberDashboardView({
             {summary.active.length === 0 ? (
               <div className="p-8 text-center">
                 <p className="text-sm font-medium text-[#0c182c]">
-                  Belum ada manga yang sedang dipinjam
+                  Belum ada koleksi fisik yang sedang dipinjam
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
-                  Pilih judul manga dari katalog online untuk memulai peminjaman digital atau cetak.
+                  Pilih manga koleksi fisik dari katalog untuk peminjaman, atau baca koleksi digital langsung secara online.
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate('catalog')}
                   className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-[#ff7a00] hover:bg-[#e56d00] rounded-lg transition-colors"
                 >
-                  Pinjam Manga Sekarang
+                  Buka Katalog &amp; Baca Online
                 </button>
               </div>
             ) : (

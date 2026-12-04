@@ -10,6 +10,8 @@ import {
 import {
   BOOK_CATEGORIES,
   BOOK_FORMATS,
+  getFormatLabel,
+  hasPhysicalCopy,
   type Book,
   type BookCategory,
   type BookFormat,
@@ -234,22 +236,28 @@ export function CollectionManagerView({
                       {book.isbn}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                      {book.category} · {book.format}
+                      {book.category} · {getFormatLabel(book.format)}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
                       {book.shelfLocation}
                     </td>
                     <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                      <span
-                        className={
-                          book.availableCopies > 0
-                            ? 'text-emerald-700 font-semibold'
-                            : 'text-red-700 font-semibold'
-                        }
-                      >
-                        {book.availableCopies}
-                      </span>
-                      <span className="text-slate-400"> / {book.totalCopies}</span>
+                      {hasPhysicalCopy(book.format) ? (
+                        <>
+                          <span
+                            className={
+                              book.availableCopies > 0
+                                ? 'text-emerald-700 font-semibold'
+                                : 'text-red-700 font-semibold'
+                            }
+                          >
+                            {book.availableCopies}
+                          </span>
+                          <span className="text-slate-400"> / {book.totalCopies}</span>
+                        </>
+                      ) : (
+                        <span className="text-emerald-700 font-medium">Baca Online</span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-right font-mono-num text-xs text-slate-700">
                       {book.borrowCount}
@@ -394,7 +402,11 @@ export function CollectionManagerView({
                   >
                     {BOOK_FORMATS.map((f) => (
                       <option key={f} value={f}>
-                        {f}
+                        {f === 'Cetak & Digital'
+                          ? 'Fisik & Digital (Pinjam + Baca Online)'
+                          : f === 'E-Book'
+                          ? 'Manga Digital (Baca Online)'
+                          : 'Koleksi Fisik (Pinjam)'}
                       </option>
                     ))}
                   </select>

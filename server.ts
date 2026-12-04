@@ -76,15 +76,15 @@ async function startServer() {
     const plainText = [
       `Halo ${recipientName},`,
       '',
-      `Ini adalah notifikasi otomatis real-time dari ToyaLibrary terkait peminjaman buku Anda:`,
-      `- Judul Buku : ${bookTitle}`,
+      `Ini adalah notifikasi otomatis real-time dari ToyaLibrary terkait peminjaman koleksi fisik manga Anda:`,
+      `- Judul Manga  : ${bookTitle}`,
       `- Batas Kembali : ${dueDateLabel}`,
-      `- Status Waktu : ${urgencyLabel}`,
-      loanId ? `- ID Transaksi : ${loanId}` : '',
+      `- Status Waktu  : ${urgencyLabel}`,
+      loanId ? `- ID Transaksi  : ${loanId}` : '',
       '',
       isOverdue
-        ? 'Mohon segera melakukan pengembalian buku melalui Portal Member ToyaLibrary atau meja sirkulasi untuk menghindari denda keterlambatan.'
-        : 'Silakan kembalikan atau perpanjang masa pinjam melalui Portal Member ToyaLibrary sebelum batas waktu berakhir.',
+        ? 'Mohon segera melakukan pengembalian koleksi fisik melalui meja sirkulasi atau konfirmasi di Portal Member ToyaLibrary untuk menghindari denda keterlambatan.'
+        : 'Silakan kembalikan koleksi fisik atau ajukan perpanjangan masa pinjam melalui Portal Member ToyaLibrary sebelum batas waktu berakhir.',
       '',
       'Salam literasi,',
       'Tim Sirkulasi ToyaLibrary',
@@ -94,16 +94,16 @@ async function startServer() {
 
     const htmlContent = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background-color: #ffffff; color: #0c182c; border: 1px solid #fed7aa; border-radius: 10px;">
-        <p style="font-size: 13px; color: #ea580c; font-weight: 700; margin: 0 0 8px;">ToyaLibrary · Pengingat Peminjaman Manga Jepang</p>
+        <p style="font-size: 13px; color: #ea580c; font-weight: 700; margin: 0 0 8px;">ToyaLibrary · Pengingat Peminjaman Koleksi Fisik Manga</p>
         <h2 style="font-size: 18px; color: #0c182c; margin: 0 0 16px;">${escapeHtml(urgencyLabel)}</h2>
         <p style="font-size: 14px; line-height: 1.6; margin: 0 0 16px;">Halo <strong>${escapeHtml(recipientName)}</strong>,</p>
-        <p style="font-size: 14px; line-height: 1.6; margin: 0 0 16px;">Peminjaman manga Jepang berikut mendekati atau telah melewati batas pengembalian:</p>
+        <p style="font-size: 14px; line-height: 1.6; margin: 0 0 16px;">Peminjaman koleksi fisik manga berikut mendekati atau telah melewati batas pengembalian:</p>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px;">
           <tr><td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Judul Manga</td><td style="padding: 8px; border-bottom: 1px solid #e2e8f0; font-weight: 600; color: #0c182c;">${escapeHtml(bookTitle)}</td></tr>
           <tr><td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Batas Kembali</td><td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #0c182c;">${escapeHtml(dueDateLabel)}</td></tr>
           <tr><td style="padding: 8px; color: #64748b;">Status</td><td style="padding: 8px; font-weight: 600; color: ${isOverdue ? '#b91c1c' : '#ea580c'};">${escapeHtml(urgencyLabel)}</td></tr>
         </table>
-        <p style="font-size: 13px; color: #475569; line-height: 1.6;">Silakan lakukan pengembalian atau perpanjangan langsung melalui Portal Member ToyaLibrary.</p>
+        <p style="font-size: 13px; color: #475569; line-height: 1.6;">Silakan lakukan pengembalian koleksi fisik atau perpanjangan langsung melalui Portal Member ToyaLibrary.</p>
       </div>
     `;
 

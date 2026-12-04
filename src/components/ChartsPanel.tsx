@@ -133,7 +133,7 @@ export function ChartsPanel({ loans, books }: ChartsPanelProps) {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-semibold text-[#0c182c]">
-              Popularitas Genre Manga &amp; Anime
+              Popularitas Genre Manga
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Akumulasi frekuensi peminjaman berdasarkan genre manga

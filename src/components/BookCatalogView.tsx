@@ -3,11 +3,15 @@ import { BookOpen, Calendar, CheckCircle2, Search, X } from 'lucide-react';
 import { borrowBook } from '../services/libraryService';
 import {
   BOOK_CATEGORIES,
+  getFormatLabel,
+  hasDigitalAccess,
+  hasPhysicalCopy,
   type Book,
   type BookCategory,
   type Loan,
 } from '../types/library';
 import { BookCover } from './BookCover';
+import { MangaReaderModal } from './MangaReaderModal';
 
 interface BookCatalogViewProps {
   books: Book[];
@@ -34,7 +38,9 @@ export function BookCatalogView({
 }: BookCatalogViewProps) {
   const [search, setSearch] = useState(externalSearch);
   const [category, setCategory] = useState<'Semua' | BookCategory>('Semua');
+  const [formatFilter, setFormatFilter] = useState<'semua' | 'digital' | 'fisik'>('semua');
   const [availabilityFilter, setAvailabilityFilter] = useState<'semua' | 'tersedia'>('semua');
+  const [readerBook, setReaderBook] = useState<Book | null>(null);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [durationDays, setDurationDays] = useState<number>(7);
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +61,10 @@ export function BookCatalogView({
     const q = search.trim().toLowerCase();
     return books.filter((b) => {
       if (category !== 'Semua' && b.category !== category) return false;
-      if (availabilityFilter === 'tersedia' && b.availableCopies <= 0) return false;
+      if (formatFilter === 'digital' && !hasDigitalAccess(b.format)) return false;
+      if (formatFilter === 'fisik' && !hasPhysicalCopy(b.format)) return false;
+      if (availabilityFilter === 'tersedia' && (!hasPhysicalCopy(b.format) || b.availableCopies <= 0))
+        return false;
       if (!q) return true;
       return (
         b.title.toLowerCase().includes(q) ||
@@ -64,7 +73,7 @@ export function BookCatalogView({
         b.category.toLowerCase().includes(q)
       );
     });
-  }, [books, search, category, availabilityFilter]);
+  }, [books, search, category, formatFilter, availabilityFilter]);
 
   const duePreviewDate = useMemo(() => {
     const d = new Date(Date.now() + durationDays * 86400000);
@@ -78,6 +87,11 @@ export function BookCatalogView({
 
   async function handleBorrowConfirm() {
     if (!selectedBook) return;
+    if (!hasPhysicalCopy(selectedBook.format)) {
+      onNotify('Koleksi digital tidak perlu dipinjam. Silakan baca langsung secara online.', 'error');
+      setSelectedBook(null);
+      return;
+    }
     if (isGuest) {
       setSelectedBook(null);
       onRequireAuth?.();
@@ -92,10 +106,13 @@ export function BookCatalogView({
         memberEmail: userEmail,
         durationDays,
       });
-      onNotify(`Berhasil meminjam manga "${selectedBook.title}" selama ${durationDays} hari.`, 'success');
+      onNotify(
+        `Berhasil meminjam koleksi fisik "${selectedBook.title}" selama ${durationDays} hari.`,
+        'success'
+      );
       setSelectedBook(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memproses peminjaman.';
+      const msg = err instanceof Error ? err.message : 'Gagal memproses peminjaman koleksi fisik.';
       onNotify(msg, 'error');
     } finally {
       setSubmitting(false);
@@ -135,6 +152,29 @@ export function BookCatalogView({
           </div>
 
           <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
+            {(
+              [
+                ['semua', 'Semua Format'],
+                ['digital', 'Digital · Baca Online'],
+                ['fisik', 'Fisik · Pinjam'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFormatFilter(key)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  formatFilter === key
+                    ? 'bg-[#ff7a00] text-white'
+                    : 'text-slate-600 hover:text-slate-950'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
             <button
               type="button"
               onClick={() => setAvailabilityFilter('semua')}
@@ -144,7 +184,7 @@ export function BookCatalogView({
                   : 'text-slate-600 hover:text-slate-950'
               }`}
             >
-              Semua Stok
+              Semua
             </button>
             <button
               type="button"
@@ -155,7 +195,7 @@ export function BookCatalogView({
                   : 'text-slate-600 hover:text-slate-950'
               }`}
             >
-              Tersedia
+              Stok Fisik Tersedia
             </button>
           </div>
         </div>
@@ -175,6 +215,7 @@ export function BookCatalogView({
             onClick={() => {
               setSearch('');
               setCategory('Semua');
+              setFormatFilter('semua');
               setAvailabilityFilter('semua');
             }}
             className="mt-4 px-4 py-2 text-sm font-semibold text-white bg-[#0c182c] hover:bg-[#172b4d] rounded-lg transition-colors"
@@ -185,7 +226,9 @@ export function BookCatalogView({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {filteredBooks.map((book) => {
-            const isAvailable = book.availableCopies > 0;
+            const isPhysical = hasPhysicalCopy(book.format);
+            const isDigital = hasDigitalAccess(book.format);
+            const isPhysicalAvailable = isPhysical && book.availableCopies > 0;
             const alreadyBorrowed = activeBorrowedBookIds.has(book.id);
 
             return (
@@ -205,7 +248,7 @@ export function BookCatalogView({
                     <div className="flex items-center gap-1.5 text-xs font-medium text-[#ea580c] mb-1.5">
                       <span>{book.category}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{book.format}</span>
+                      <span>{getFormatLabel(book.format)}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-num">{book.year}</span>
                     </div>
@@ -221,35 +264,55 @@ export function BookCatalogView({
                   </div>
                 </div>
 
-                <div className="px-4 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <div className="text-xs">
-                    {isAvailable ? (
-                      <span className="font-medium text-emerald-700 font-mono-num">
-                        Tersedia {book.availableCopies}/{book.totalCopies}
-                      </span>
+                <div className="px-4 pb-4 pt-3 border-t border-slate-100 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    {isPhysical ? (
+                      isPhysicalAvailable ? (
+                        <span className="font-medium text-emerald-700 font-mono-num">
+                          Fisik {book.availableCopies}/{book.totalCopies}
+                        </span>
+                      ) : (
+                        <span className="font-medium text-red-700">Stok Fisik Habis</span>
+                      )
                     ) : (
-                      <span className="font-medium text-red-700">Stok Habis</span>
+                      <span className="font-medium text-emerald-700">
+                        Akses Digital · Langsung Baca
+                      </span>
+                    )}
+
+                    {alreadyBorrowed && isPhysical && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#ea580c]">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Dipinjam
+                      </span>
                     )}
                   </div>
 
-                  {alreadyBorrowed ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#ea580c]">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Sedang Dipinjam
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!isAvailable}
-                      onClick={() => {
-                        setSelectedBook(book);
-                        setDurationDays(7);
-                      }}
-                      className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#ff7a00] text-white hover:bg-[#e56d00] disabled:bg-slate-100 disabled:text-slate-400 transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Pinjam Manga
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {isDigital && (
+                      <button
+                        type="button"
+                        onClick={() => setReaderBook(book)}
+                        className="flex-1 px-3 py-2 text-xs font-semibold rounded-lg bg-[#0c182c] text-white hover:bg-[#172b4d] transition-colors whitespace-nowrap"
+                      >
+                        Baca Online
+                      </button>
+                    )}
+
+                    {isPhysical && !alreadyBorrowed && (
+                      <button
+                        type="button"
+                        disabled={!isPhysicalAvailable}
+                        onClick={() => {
+                          setSelectedBook(book);
+                          setDurationDays(7);
+                        }}
+                        className="flex-1 px-3 py-2 text-xs font-semibold rounded-lg bg-[#ff7a00] text-white hover:bg-[#e56d00] disabled:bg-slate-100 disabled:text-slate-400 transition-colors whitespace-nowrap"
+                      >
+                        Pinjam Fisik
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -267,7 +330,7 @@ export function BookCatalogView({
           <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full overflow-hidden shadow-xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-[#0c182c] text-white">
               <h3 id="borrow-modal-title" className="text-base font-semibold">
-                Konfirmasi Peminjaman Manga Online
+                Konfirmasi Peminjaman Koleksi Fisik
               </h3>
               <button
                 type="button"
@@ -290,7 +353,7 @@ export function BookCatalogView({
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#ea580c]">
-                    {selectedBook.category} · {selectedBook.format}
+                    {selectedBook.category} · Koleksi Fisik (Tankōbon)
                   </p>
                   <h4 className="font-display text-lg font-bold uppercase text-[#0c182c] mt-0.5 leading-snug">
                     {selectedBook.title}
@@ -304,7 +367,7 @@ export function BookCatalogView({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-2">
-                  Durasi Masa Pinjam
+                  Durasi Masa Pinjam Koleksi Fisik
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[3, 7, 14].map((days) => (
@@ -325,6 +388,10 @@ export function BookCatalogView({
               </div>
 
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Lokasi Ambil Rak Fisik</span>
+                  <span className="font-semibold text-slate-950">{selectedBook.shelfLocation}</span>
+                </div>
                 <div className="flex items-center justify-between text-slate-600">
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-[#ea580c]" />
@@ -353,12 +420,14 @@ export function BookCatalogView({
                 onClick={handleBorrowConfirm}
                 className="px-4 py-2 text-sm font-semibold text-white bg-[#ff7a00] rounded-lg hover:bg-[#e56d00] disabled:opacity-60 transition-colors"
               >
-                {submitting ? 'Memproses...' : 'Konfirmasi Peminjaman'}
+                {submitting ? 'Memproses...' : 'Konfirmasi Pinjam Fisik'}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <MangaReaderModal book={readerBook} onClose={() => setReaderBook(null)} />
     </div>
   );
 }

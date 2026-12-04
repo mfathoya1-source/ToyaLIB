@@ -19,6 +19,7 @@ import {
 } from '../lib/firebase';
 import {
   BLUEPRINT_LIMITS,
+  hasPhysicalCopy,
   type AutomatedReport,
   type Book,
   type BookCategory,
@@ -365,11 +366,14 @@ export async function borrowBook(params: {
   ]);
 
   if (!freshBookSnap.exists()) {
-    throw new Error('Buku tidak ditemukan di katalog.');
+    throw new Error('Manga tidak ditemukan di katalog.');
   }
   const freshBook = freshBookSnap.data() as Book;
+  if (!hasPhysicalCopy(freshBook.format)) {
+    throw new Error('Koleksi digital tidak perlu dipinjam. Silakan akses langsung melalui fitur Baca Online.');
+  }
   if (freshBook.availableCopies <= 0) {
-    throw new Error('Stok eksemplar buku sedang habis dipinjam.');
+    throw new Error('Stok koleksi fisik sedang habis dipinjam.');
   }
 
   const freshUser = freshUserSnap.exists() ? (freshUserSnap.data() as UserPublic) : null;
@@ -547,9 +551,12 @@ export async function createDemoDueLoan(params: {
   const userRef = doc(db, 'usersPublic', memberId);
 
   const [bookSnap, userSnap] = await Promise.all([getDoc(bookRef), getDoc(userRef)]);
-  if (!bookSnap.exists()) throw new Error('Buku tidak ditemukan.');
+  if (!bookSnap.exists()) throw new Error('Manga tidak ditemukan.');
   const freshBook = bookSnap.data() as Book;
-  if (freshBook.availableCopies <= 0) throw new Error('Stok buku habis.');
+  if (!hasPhysicalCopy(freshBook.format)) {
+    throw new Error('Simulasi peminjaman hanya berlaku untuk koleksi fisik.');
+  }
+  if (freshBook.availableCopies <= 0) throw new Error('Stok fisik habis.');
 
   const loanId = makeSafeId('ln_sim');
   const dueDate = Timestamp.fromMillis(Date.now() + daysOffset * 86400000);

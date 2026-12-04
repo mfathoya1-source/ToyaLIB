@@ -36,6 +36,20 @@ export const BOOK_CATEGORIES: BookCategory[] = [
 
 export const BOOK_FORMATS: BookFormat[] = ['Cetak & Digital', 'E-Book', 'Cetak'];
 
+export function hasPhysicalCopy(format: BookFormat | string): boolean {
+  return format === 'Cetak' || format === 'Cetak & Digital';
+}
+
+export function hasDigitalAccess(format: BookFormat | string): boolean {
+  return format === 'E-Book' || format === 'Cetak & Digital';
+}
+
+export function getFormatLabel(format: BookFormat | string): string {
+  if (format === 'E-Book') return 'Manga Digital';
+  if (format === 'Cetak') return 'Koleksi Fisik';
+  return 'Fisik & Digital';
+}
+
 export const BLUEPRINT_LIMITS = {
   ID_REGEX: /^[a-zA-Z0-9_\-]+$/,
   ID_MAX: 128,

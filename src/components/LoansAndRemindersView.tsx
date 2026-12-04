@@ -17,7 +17,7 @@ import {
   returnBook,
   sendDueReminderEmail,
 } from '../services/libraryService';
-import type { Book, EmailNotification, Loan } from '../types/library';
+import { hasPhysicalCopy, type Book, type EmailNotification, type Loan } from '../types/library';
 
 interface LoansAndRemindersViewProps {
   loans: Loan[];
@@ -186,9 +186,9 @@ export function LoansAndRemindersView({
       onRequireAuth?.();
       return;
     }
-    const candidate = books.find((b) => b.availableCopies > 0);
+    const candidate = books.find((b) => hasPhysicalCopy(b.format) && b.availableCopies > 0);
     if (!candidate) {
-      onNotify('Tidak ada manga dengan stok tersedia untuk simulasi.', 'error');
+      onNotify('Tidak ada manga koleksi fisik dengan stok tersedia untuk simulasi.', 'error');
       return;
     }
     setSimulating(true);

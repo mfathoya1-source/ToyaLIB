@@ -504,14 +504,14 @@ function ToyaLibraryApp() {
     effectiveAdminView
       ? [
           { id: 'dashboard', label: 'Dashboard Admin', icon: LayoutDashboard },
-          { id: 'catalog', label: 'Katalog Manga & Pinjam', icon: BookOpen },
+          { id: 'catalog', label: 'Katalog & Baca Online', icon: BookOpen },
           { id: 'collections', label: 'Manajemen Koleksi', icon: BookCopy },
           { id: 'loans', label: 'Sirkulasi & Email', icon: BellRing },
           { id: 'reports', label: 'Laporan Otomatis', icon: FileBarChart2 },
         ]
       : [
           { id: 'dashboard', label: 'Dashboard Member', icon: LayoutDashboard },
-          { id: 'catalog', label: 'Katalog Manga & Pinjam', icon: BookOpen },
+          { id: 'catalog', label: 'Katalog & Baca Online', icon: BookOpen },
           { id: 'loans', label: 'Pinjaman & Email', icon: BellRing },
         ];
 
@@ -553,14 +553,14 @@ function ToyaLibraryApp() {
 
         <div className="p-6 space-y-4">
           <p className="text-sm text-slate-600 leading-relaxed">
-            Masuk menggunakan akun Google Anda untuk meminjam koleksi manga Jepang secara online,
+            Masuk menggunakan akun Google Anda untuk meminjam koleksi fisik (tankōbon),
             memperpanjang masa pinjam, mengelola katalog, dan menerima notifikasi jatuh tempo via
-            email.
+            email. Manga digital dapat dibaca langsung secara online tanpa login.
           </p>
 
           <div className="bg-orange-50/70 border border-orange-200 rounded-lg p-3.5 text-xs text-slate-700 space-y-1">
             <p className="font-semibold text-[#0c182c]">Manfaat Akun Terhubung</p>
-            <p>· Peminjaman manga digital &amp; tankōbon cetak secara real-time</p>
+            <p>· Peminjaman koleksi fisik (tankōbon) secara real-time</p>
             <p>· Riwayat pinjaman &amp; perpanjangan durasi tersinkronisasi</p>
             <p>· Pengingat jatuh tempo otomatis ke alamat Gmail Anda</p>
           </div>
@@ -644,7 +644,11 @@ function ToyaLibraryApp() {
               onClick={() => setShowWorkspace(false)}
               className="flex items-center gap-2.5 text-left hover:opacity-85 transition-opacity"
             >
-              <Library className="w-5 h-5 text-[#ff7a00] shrink-0" />
+              <img
+                src="/assets/aistudio/image_f0172330.png"
+                alt="Logo ToyaLibrary"
+                className="h-6 w-auto shrink-0 object-contain"
+              />
               <span className="text-xl font-display font-bold uppercase tracking-wide text-white whitespace-nowrap">
                 ToyaLibrary
               </span>
@@ -1031,7 +1035,7 @@ function ToyaLibraryApp() {
               onClick={() => setActiveTab('catalog')}
               className="px-4 py-2 text-xs font-semibold text-white bg-[#ff7a00] rounded-lg hover:bg-[#e56d00] transition-colors whitespace-nowrap shrink-0"
             >
-              Pinjam Manga Online
+              Baca &amp; Pinjam
             </button>
           </div>
         </header>

@@ -119,7 +119,7 @@ export function AdminDashboardView({
             {stats.activeCount}
           </p>
           <p className="text-xs text-slate-300 mt-1">
-            Transaksi manga berjalan real-time
+            Transaksi pinjam koleksi fisik real-time
           </p>
         </div>
 

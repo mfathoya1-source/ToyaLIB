@@ -14,9 +14,18 @@ import {
   X,
 } from 'lucide-react';
 import { borrowBook } from '../services/libraryService';
-import { BOOK_CATEGORIES, type Book, type BookCategory, type Loan } from '../types/library';
+import {
+  BOOK_CATEGORIES,
+  getFormatLabel,
+  hasDigitalAccess,
+  hasPhysicalCopy,
+  type Book,
+  type BookCategory,
+  type Loan,
+} from '../types/library';
 import { AnimeHeroBackdrop } from './AnimeHeroBackdrop';
 import { BookCover } from './BookCover';
+import { MangaReaderModal } from './MangaReaderModal';
 
 interface LandingPageProps {
   books: Book[];
@@ -36,6 +45,24 @@ interface LandingPageProps {
 
 const SLIDE_ACCENTS = ['#ff7a00', '#38bdf8', '#fb7185', '#ef4444', '#34d399'];
 
+const HERO_SLIDE_IMAGES = [
+  '/assets/aistudio/1_613cd088.png',
+  '/assets/aistudio/2_8257d779.jpg',
+  '/assets/aistudio/3_2e5b2984.jpg',
+  '/assets/aistudio/4_39f5125f.png',
+  '/assets/aistudio/5_77ab76bd.jpeg',
+];
+
+function resolveHeroSlideImage(book?: Book, fallbackIndex = 0): string {
+  const title = (book?.title || '').toLowerCase();
+  if (title.includes('naruto')) return HERO_SLIDE_IMAGES[0];
+  if (title.includes('one piece')) return HERO_SLIDE_IMAGES[1];
+  if (title.includes('jujutsu')) return HERO_SLIDE_IMAGES[2];
+  if (title.includes('spy')) return HERO_SLIDE_IMAGES[3];
+  if (title.includes('chainsaw')) return HERO_SLIDE_IMAGES[4];
+  return HERO_SLIDE_IMAGES[fallbackIndex % HERO_SLIDE_IMAGES.length];
+}
+
 export function LandingPage({
   books,
   userLoans,
@@ -51,11 +78,12 @@ export function LandingPage({
   const [heroIndex, setHeroIndex] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<'Semua' | BookCategory>('Semua');
+  const [formatFilter, setFormatFilter] = useState<'semua' | 'digital' | 'fisik'>('semua');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
 
+  const [readerBook, setReaderBook] = useState<Book | null>(null);
   const [borrowModalBook, setBorrowModalBook] = useState<Book | null>(null);
   const [durationDays, setDurationDays] = useState<number>(7);
-  const [borrowNoteMode, setBorrowNoteMode] = useState<'digital' | 'fisik'>('digital');
   const [submittingBorrow, setSubmittingBorrow] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -87,7 +115,9 @@ export function LandingPage({
     const q = searchQuery.trim().toLowerCase();
     return books.filter((b) => {
       if (selectedGenre !== 'Semua' && b.category !== selectedGenre) return false;
-      if (onlyAvailable && b.availableCopies <= 0) return false;
+      if (formatFilter === 'digital' && !hasDigitalAccess(b.format)) return false;
+      if (formatFilter === 'fisik' && !hasPhysicalCopy(b.format)) return false;
+      if (onlyAvailable && (!hasPhysicalCopy(b.format) || b.availableCopies <= 0)) return false;
       if (!q) return true;
       return (
         b.title.toLowerCase().includes(q) ||
@@ -96,7 +126,7 @@ export function LandingPage({
         b.isbn.toLowerCase().includes(q)
       );
     });
-  }, [books, searchQuery, selectedGenre, onlyAvailable]);
+  }, [books, searchQuery, selectedGenre, formatFilter, onlyAvailable]);
 
   const totalCopies = useMemo(
     () => books.reduce((sum, b) => sum + b.totalCopies, 0),
@@ -132,6 +162,11 @@ export function LandingPage({
 
   async function handleConfirmQuickBorrow() {
     if (!borrowModalBook) return;
+    if (!hasPhysicalCopy(borrowModalBook.format)) {
+      onNotify('Koleksi digital tidak perlu dipinjam. Silakan baca langsung secara online.', 'error');
+      setBorrowModalBook(null);
+      return;
+    }
     if (!isSignedIn) {
       setBorrowModalBook(null);
       onOpenLogin();
@@ -148,14 +183,12 @@ export function LandingPage({
         durationDays,
       });
       onNotify(
-        `Berhasil meminjam manga "${borrowModalBook.title}" (${
-          borrowNoteMode === 'digital' ? 'Akses Manga Digital' : 'Pengambilan Fisik'
-        }, ${durationDays} hari).`,
+        `Berhasil meminjam koleksi fisik "${borrowModalBook.title}" (${durationDays} hari · ambil di ${borrowModalBook.shelfLocation}).`,
         'success'
       );
       setBorrowModalBook(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memproses peminjaman manga.';
+      const msg = err instanceof Error ? err.message : 'Gagal memproses peminjaman koleksi fisik.';
       onNotify(msg, 'error');
     } finally {
       setSubmittingBorrow(false);
@@ -175,64 +208,51 @@ export function LandingPage({
         id="koleksi-terpopuler"
         className="relative min-h-[700px] lg:min-h-[780px] flex flex-col justify-between overflow-hidden"
       >
-        <AnimeHeroBackdrop accentHex={heroAccent} />
+        <AnimeHeroBackdrop
+          accentHex={heroAccent}
+          imageSrc={resolveHeroSlideImage(activeHeroBook, safeHeroIndex)}
+        />
 
-        {/* Top Bar Contract: 3 clean single-row zones over bright upper moon sky */}
+        {/* Top Bar Contract: 3 clean single-row zones over dark hero sky */}
         <header className="relative z-20 w-full">
           <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between gap-8">
             {/* Zone 1: Cloud Crest & Brand */}
             <a
               href="#beranda"
-              className="inline-flex items-center gap-2.5 text-xl font-display font-bold tracking-wide uppercase text-[#0c182c] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2.5 text-xl font-display font-bold tracking-wide uppercase text-white whitespace-nowrap shrink-0"
             >
-              <svg
-                viewBox="0 0 36 24"
-                className="w-8 h-6 shrink-0"
-                aria-hidden="true"
-              >
-                <path
-                  d="M9 20h17.5a5.5 5.5 0 0 0 .8-10.94A7 7 0 0 0 13.7 6.8 5 5 0 0 0 9 10a4.5 4.5 0 0 0 0 9Z"
-                  fill="#ff7a00"
-                  fillOpacity="0.22"
-                  stroke="#ff7a00"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M15 14c1.6-2 4.5-2 5.5 0s-1.5 3.5-3.5 2.5"
-                  fill="none"
-                  stroke="#0c182c"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <img
+                src="/assets/aistudio/image_133833bf.png"
+                alt="Logo ToyaLibrary"
+                className="h-7 w-auto shrink-0 object-contain"
+              />
               <span>ToyaLibrary</span>
             </a>
 
             {/* Zone 2: 4 concise single-line orange navigation links */}
-            <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#ea580c]">
+            <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#ff7a00]">
               <a
                 href="#koleksi-terpopuler"
-                className="hover:text-[#0c182c] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 Terpopuler
               </a>
               <a
                 href="#katalog-manga"
-                className="hover:text-[#0c182c] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 Koleksi Manga
               </a>
               <a
                 href="#layanan-pinjam"
-                className="hover:text-[#0c182c] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
-                Layanan Pinjam
+                Baca &amp; Pinjam
               </a>
               <button
                 type="button"
                 onClick={() => onEnterWorkspace('dashboard')}
-                className="hover:text-[#0c182c] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 Dashboard
               </button>
@@ -243,7 +263,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={focusSearchBar}
-                className="p-2 text-[#ea580c] hover:text-[#0c182c] transition-colors rounded-lg"
+                className="p-2 text-[#ff7a00] hover:text-white transition-colors rounded-lg"
                 aria-label="Cari koleksi manga Jepang"
                 title="Cari manga Jepang"
               >
@@ -252,7 +272,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={() => onEnterWorkspace('loans')}
-                className="p-2 text-[#ea580c] hover:text-[#0c182c] transition-colors rounded-lg"
+                className="p-2 text-[#ff7a00] hover:text-white transition-colors rounded-lg"
                 aria-label="Lihat pengingat jatuh tempo"
                 title="Sirkulasi & Pengingat Email"
               >
@@ -262,7 +282,7 @@ export function LandingPage({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="text-sm font-semibold text-[#ea580c] hover:text-[#0c182c] transition-colors whitespace-nowrap shrink-0"
+                  className="text-sm font-semibold text-[#ff7a00] hover:text-white transition-colors whitespace-nowrap shrink-0"
                 >
                   Keluar
                 </button>
@@ -270,7 +290,7 @@ export function LandingPage({
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="text-sm font-semibold text-[#ea580c] hover:text-[#0c182c] transition-colors whitespace-nowrap shrink-0"
+                  className="text-sm font-semibold text-[#ff7a00] hover:text-white transition-colors whitespace-nowrap shrink-0"
                 >
                   Masuk
                 </button>
@@ -278,7 +298,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={() => onEnterWorkspace('dashboard')}
-                className="hidden sm:inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#0c182c] hover:bg-[#172b4d] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#132442] border border-white/20 hover:bg-[#ff7a00] hover:border-[#ff7a00] rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Buka Dashboard
               </button>
@@ -295,13 +315,13 @@ export function LandingPage({
                 #{safeHeroIndex + 1} Koleksi Terpopuler
               </p>
 
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-[68px] font-bold uppercase tracking-tight text-[#ff7a00] leading-[0.95] text-balance drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)]">
+              <h1 className="font-display text-5xl sm:text-6xl lg:text-[68px] font-bold uppercase tracking-tight text-[#ff7a00] leading-[0.95] text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
                 {activeHeadline}
               </h1>
 
               {activeHeroBook && (
                 <>
-                  <p className="text-sm sm:text-[15px] text-slate-900 font-medium leading-relaxed max-w-md">
+                  <p className="text-sm sm:text-[15px] text-slate-200 font-medium leading-relaxed max-w-md">
                     {activeHeroBook.synopsis}
                   </p>
 
@@ -315,26 +335,49 @@ export function LandingPage({
                         />
                       ))}
                     </div>
-                    <span className="text-xs font-semibold text-slate-800 font-mono-num">
-                      {activeHeroBook.category} · {activeHeroBook.borrowCount}x dipinjam · Stok{' '}
-                      {activeHeroBook.availableCopies}/{activeHeroBook.totalCopies}
+                    <span className="text-xs font-semibold text-slate-300 font-mono-num">
+                      {activeHeroBook.category} · {getFormatLabel(activeHeroBook.format)}
+                      {hasPhysicalCopy(activeHeroBook.format)
+                        ? ` · Stok Fisik ${activeHeroBook.availableCopies}/${activeHeroBook.totalCopies}`
+                        : ' · Akses Online Gratis'}
                     </span>
                   </div>
 
-                  {/* Hero CTA Buttons matching reference screenshot */}
+                  {/* Hero CTA Buttons: Baca Online for digital, Pinjam Fisik only for physical */}
                   <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      disabled={activeHeroBook.availableCopies <= 0}
-                      onClick={() => {
-                        setBorrowModalBook(activeHeroBook);
-                        setDurationDays(7);
-                      }}
-                      className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#ff7a00] hover:bg-[#e56d00] disabled:opacity-50 rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <BookOpen className="w-4 h-4" />
-                      <span>Pinjam Manga</span>
-                    </button>
+                    {hasDigitalAccess(activeHeroBook.format) && (
+                      <button
+                        type="button"
+                        onClick={() => setReaderBook(activeHeroBook)}
+                        className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#ff7a00] hover:bg-[#e56d00] rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <BookOpen className="w-4 h-4" />
+                        <span>Baca Online</span>
+                      </button>
+                    )}
+
+                    {hasPhysicalCopy(activeHeroBook.format) && (
+                      <button
+                        type="button"
+                        disabled={activeHeroBook.availableCopies <= 0}
+                        onClick={() => {
+                          setBorrowModalBook(activeHeroBook);
+                          setDurationDays(7);
+                        }}
+                        className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                          hasDigitalAccess(activeHeroBook.format)
+                            ? 'text-white bg-black/45 hover:bg-[#ff7a00]/15 border-2 border-[#ff7a00]'
+                            : 'text-white bg-[#ff7a00] hover:bg-[#e56d00] shadow-sm'
+                        }`}
+                      >
+                        <BookOpen className="w-4 h-4" />
+                        <span>
+                          {activeHeroBook.availableCopies > 0
+                            ? 'Pinjam Fisik'
+                            : 'Stok Fisik Habis'}
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -342,7 +385,7 @@ export function LandingPage({
                         setSearchQuery('');
                         catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
                       }}
-                      className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-slate-950 bg-white/95 hover:bg-white border-2 border-[#ff7a00] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white/90 hover:text-white bg-white/10 hover:bg-white/15 border border-white/25 rounded-xl transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Lihat Katalog</span>
                     </button>
@@ -358,6 +401,7 @@ export function LandingPage({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {sideQueueBooks.slice(0, 2).map((item) => {
                     const itemIdx = featuredList.findIndex((f) => f.id === item.id);
+                    const previewSrc = resolveHeroSlideImage(item, itemIdx >= 0 ? itemIdx : 0);
                     return (
                       <button
                         key={item.id}
@@ -365,16 +409,29 @@ export function LandingPage({
                         onClick={() => {
                           if (itemIdx >= 0) setHeroIndex(itemIdx);
                         }}
-                        className="group text-left rounded-xl overflow-hidden border border-white/25 shadow-lg hover:border-[#ff7a00] transition-all"
+                        className="group relative text-left rounded-xl overflow-hidden border border-white/25 shadow-lg hover:border-[#ff7a00] transition-all aspect-video w-full bg-[#08111f]"
                       >
-                        <BookCover
-                          title={item.title}
-                          author={item.author}
-                          category={item.category}
-                          coverUrl={item.coverUrl}
-                          variant="scene"
-                          className="aspect-video w-full"
+                        <img
+                          src={previewSrc}
+                          alt={item.title}
+                          className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                         />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#060d19]/95 via-[#060d19]/30 to-transparent p-3.5 flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-mono-num font-bold text-[#ff7a00]">
+                              #{String((itemIdx >= 0 ? itemIdx : 0) + 1).padStart(2, '0')}
+                            </span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/90">
+                              {item.category}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="font-display text-base font-bold uppercase text-white leading-tight line-clamp-1">
+                              {item.title.split('—')[0].trim()}
+                            </p>
+                            <p className="text-[11px] text-slate-300 truncate">{item.author}</p>
+                          </div>
+                        </div>
                       </button>
                     );
                   })}
@@ -383,43 +440,77 @@ export function LandingPage({
 
               {/* Bottom Row: Wide Frosted Glass Featured Card */}
               {sideQueueBooks[2] && (
-                <div className="bg-[#08111f]/65 backdrop-blur-md border border-white/20 rounded-2xl p-3 shadow-xl">
+                <div className="bg-[#08111f]/75 backdrop-blur-md border border-white/20 rounded-2xl p-3 shadow-xl">
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const idx = featuredList.findIndex((f) => f.id === sideQueueBooks[2].id);
-                        if (idx >= 0) setHeroIndex(idx);
-                      }}
-                      className="sm:col-span-7 group text-left rounded-xl overflow-hidden border border-white/15 hover:border-[#ff7a00] transition-colors"
-                    >
-                      <BookCover
-                        title={sideQueueBooks[2].title}
-                        author={sideQueueBooks[2].author}
-                        category={sideQueueBooks[2].category}
-                        coverUrl={sideQueueBooks[2].coverUrl}
-                        variant="scene"
-                        className="aspect-video w-full"
-                      />
-                    </button>
-                    <div className="sm:col-span-5 text-white space-y-2 px-1">
+                    {(() => {
+                      const thirdBook = sideQueueBooks[2];
+                      const thirdIdx = featuredList.findIndex((f) => f.id === thirdBook.id);
+                      const thirdSrc = resolveHeroSlideImage(thirdBook, thirdIdx >= 0 ? thirdIdx : 2);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (thirdIdx >= 0) setHeroIndex(thirdIdx);
+                          }}
+                          className="sm:col-span-7 group relative text-left rounded-xl overflow-hidden border border-white/15 hover:border-[#ff7a00] transition-colors aspect-video w-full bg-[#08111f]"
+                        >
+                          <img
+                            src={thirdSrc}
+                            alt={thirdBook.title}
+                            className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#060d19]/95 via-[#060d19]/25 to-transparent p-3.5 flex flex-col justify-between">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono-num font-bold text-[#ff7a00]">
+                                #{String((thirdIdx >= 0 ? thirdIdx : 2) + 1).padStart(2, '0')}
+                              </span>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-white/90">
+                                {thirdBook.category}
+                              </span>
+                            </div>
+                            <div>
+                              <p className="font-display text-base font-bold uppercase text-white leading-tight line-clamp-1">
+                                {thirdBook.title.split('—')[0].trim()}
+                              </p>
+                              <p className="text-[11px] text-slate-300 truncate">{thirdBook.author}</p>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })()}
+                    <div className="sm:col-span-5 text-white space-y-2.5 px-1">
                       <p className="text-[11px] font-semibold text-[#ff7a00] uppercase tracking-wider">
-                        Siap Dipinjam · {sideQueueBooks[2].format}
+                        {getFormatLabel(sideQueueBooks[2].format)}
                       </p>
                       <p className="text-xs text-slate-200 line-clamp-3 leading-relaxed">
                         {sideQueueBooks[2].synopsis}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBorrowModalBook(sideQueueBooks[2]);
-                          setDurationDays(7);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-[#ff7a00] transition-colors pt-1"
-                      >
-                        <span>Pinjam Volume Ini</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        {hasDigitalAccess(sideQueueBooks[2].format) && (
+                          <button
+                            type="button"
+                            onClick={() => setReaderBook(sideQueueBooks[2])}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ff7a00] hover:text-white transition-colors"
+                          >
+                            <span>Baca Online</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {hasPhysicalCopy(sideQueueBooks[2].format) && (
+                          <button
+                            type="button"
+                            disabled={sideQueueBooks[2].availableCopies <= 0}
+                            onClick={() => {
+                              setBorrowModalBook(sideQueueBooks[2]);
+                              setDurationDays(7);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-[#ff7a00] disabled:opacity-50 transition-colors"
+                          >
+                            <span>Pinjam Fisik</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -434,14 +525,14 @@ export function LandingPage({
             {/* Left: Platform / Format availability */}
             <div className="flex items-center gap-4 w-full sm:w-auto">
               <span className="text-xs font-medium tracking-[0.2em] uppercase text-white whitespace-nowrap">
-                Layanan Pinjam
+                Baca &amp; Pinjam
               </span>
               <span className="h-px bg-white/40 flex-1 sm:w-28" aria-hidden="true" />
               <div className="flex items-center gap-3 text-white/90">
-                <span title="Baca Manga Digital">
+                <span title="Baca Manga Digital Online">
                   <Smartphone className="w-4 h-4" />
                 </span>
-                <span title="Pinjam Tankōbon Cetak">
+                <span title="Pinjam Koleksi Fisik">
                   <BookOpen className="w-4 h-4" />
                 </span>
                 <span title="Pengingat Jatuh Tempo Email">
@@ -494,7 +585,7 @@ export function LandingPage({
                 Koleksi Manga Jepang
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-                Cari judul serial, mangaka, atau genre favorit untuk dipinjam secara online maupun cetak.
+                Baca manga digital langsung di website tanpa perlu meminjam, atau pinjam koleksi fisik dari rak perpustakaan.
               </p>
             </div>
 
@@ -549,7 +640,30 @@ export function LandingPage({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 p-1 bg-[#132442] border border-white/10 rounded-lg">
+                {(
+                  [
+                    ['semua', 'Semua Format'],
+                    ['digital', 'Digital · Baca Online'],
+                    ['fisik', 'Fisik · Pinjam'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFormatFilter(key)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      formatFilter === key
+                        ? 'bg-[#ff7a00] text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={() => setOnlyAvailable((v) => !v)}
@@ -559,7 +673,7 @@ export function LandingPage({
                     : 'bg-[#132442] border-white/15 text-slate-200 hover:border-[#ff7a00]'
                 }`}
               >
-                {onlyAvailable ? 'Hanya Stok Tersedia' : 'Tampilkan Semua Stok'}
+                {onlyAvailable ? 'Hanya Stok Fisik Tersedia' : 'Semua Ketersediaan'}
               </button>
             </div>
           </div>
@@ -583,6 +697,7 @@ export function LandingPage({
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedGenre('Semua');
+                  setFormatFilter('semua');
                   setOnlyAvailable(false);
                 }}
                 className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-[#0c182c] hover:bg-[#172b4d] rounded-lg transition-colors"
@@ -593,7 +708,9 @@ export function LandingPage({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {filteredBooks.map((book) => {
-                const isAvailable = book.availableCopies > 0;
+                const isPhysical = hasPhysicalCopy(book.format);
+                const isDigital = hasDigitalAccess(book.format);
+                const isPhysicalAvailable = isPhysical && book.availableCopies > 0;
                 const alreadyBorrowed = activeBorrowedIds.has(book.id);
 
                 return (
@@ -611,7 +728,7 @@ export function LandingPage({
                       />
                       <div className="p-4">
                         <p className="text-xs font-medium text-[#ea580c]">
-                          {book.category} · {book.format} · {book.year}
+                          {book.category} · {getFormatLabel(book.format)} · {book.year}
                         </p>
                         <h3 className="font-display text-lg font-bold uppercase tracking-tight text-[#0c182c] mt-1 leading-snug line-clamp-2">
                           {book.title}
@@ -625,35 +742,56 @@ export function LandingPage({
                       </div>
                     </div>
 
-                    <div className="px-4 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                      <span
-                        className={`text-xs font-mono-num font-medium ${
-                          isAvailable ? 'text-emerald-700' : 'text-red-700'
-                        }`}
-                      >
-                        {isAvailable
-                          ? `Tersedia ${book.availableCopies}/${book.totalCopies}`
-                          : 'Stok Habis'}
-                      </span>
+                    <div className="px-4 pb-4 pt-3 border-t border-slate-100 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        {isPhysical ? (
+                          <span
+                            className={`font-mono-num font-medium ${
+                              isPhysicalAvailable ? 'text-emerald-700' : 'text-red-700'
+                            }`}
+                          >
+                            {isPhysicalAvailable
+                              ? `Fisik ${book.availableCopies}/${book.totalCopies}`
+                              : 'Stok Fisik Habis'}
+                          </span>
+                        ) : (
+                          <span className="font-medium text-emerald-700">
+                            Akses Digital · Langsung Baca
+                          </span>
+                        )}
 
-                      {alreadyBorrowed ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#ea580c]">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Dipinjam
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={!isAvailable}
-                          onClick={() => {
-                            setBorrowModalBook(book);
-                            setDurationDays(7);
-                          }}
-                          className="px-3.5 py-2 text-xs font-semibold text-white bg-[#ff7a00] hover:bg-[#e56d00] disabled:bg-slate-100 disabled:text-slate-400 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                        >
-                          Pinjam Manga
-                        </button>
-                      )}
+                        {alreadyBorrowed && isPhysical && (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#ea580c]">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Dipinjam
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {isDigital && (
+                          <button
+                            type="button"
+                            onClick={() => setReaderBook(book)}
+                            className="flex-1 px-3 py-2 text-xs font-semibold text-white bg-[#0c182c] hover:bg-[#172b4d] rounded-lg transition-colors whitespace-nowrap"
+                          >
+                            Baca Online
+                          </button>
+                        )}
+                        {isPhysical && !alreadyBorrowed && (
+                          <button
+                            type="button"
+                            disabled={!isPhysicalAvailable}
+                            onClick={() => {
+                              setBorrowModalBook(book);
+                              setDurationDays(7);
+                            }}
+                            className="flex-1 px-3 py-2 text-xs font-semibold text-white bg-[#ff7a00] hover:bg-[#e56d00] disabled:bg-slate-100 disabled:text-slate-400 rounded-lg transition-colors whitespace-nowrap"
+                          >
+                            Pinjam Fisik
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </article>
                 );
@@ -706,12 +844,12 @@ export function LandingPage({
           <div>
             <div className="max-w-2xl mb-6">
               <h2 className="font-display text-3xl font-bold uppercase tracking-tight text-[#0c182c]">
-                Layanan Peminjaman &amp; Manajemen Perpustakaan Manga
+                Baca Manga Online &amp; Peminjaman Koleksi Fisik
               </h2>
               <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                Seluruh fitur peminjaman manga online, dashboard Admin dan Member, manajemen
-                koleksi, serta pelaporan otomatis dapat diakses langsung tanpa harus login terlebih
-                dahulu.
+                Koleksi manga digital dapat dibaca langsung di website secara gratis tanpa perlu
+                meminjam. Layanan peminjaman berlaku khusus untuk koleksi fisik (tankōbon) beserta
+                dashboard, sirkulasi, dan pelaporan otomatis.
               </p>
             </div>
 
@@ -720,22 +858,22 @@ export function LandingPage({
                 <div>
                   <p className="text-xs font-bold text-[#ff7a00] font-mono-num">01</p>
                   <h3 className="text-lg font-semibold text-[#0c182c] mt-2">
-                    Layanan Peminjaman Manga Online &amp; Tankōbon
+                    Baca Manga Digital Online &amp; Pinjam Koleksi Fisik
                   </h3>
                   <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                    Pinjam manga digital untuk dibaca seketika atau pesan edisi cetak di rak
-                    perpustakaan dengan pilihan durasi 3, 7, atau 14 hari serta pembaruan stok
-                    otomatis.
+                    Buka episode &amp; chapter manga digital seketika di reader web ToyaLibrary
+                    tanpa meminjam, atau ajukan peminjaman khusus buku tankōbon fisik di rak dengan
+                    durasi 3, 7, hingga 14 hari.
                   </p>
                 </div>
                 <div className="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Pembaruan stok otomatis</span>
+                  <span className="text-slate-500">Reader online + stok rak fisik real-time</span>
                   <button
                     type="button"
                     onClick={() => onEnterWorkspace('catalog')}
                     className="font-semibold text-[#ea580c] hover:text-[#0c182c] transition-colors"
                   >
-                    Buka Menu Peminjaman →
+                    Buka Katalog &amp; Baca →
                   </button>
                 </div>
               </div>
@@ -846,7 +984,7 @@ export function LandingPage({
         </div>
       </footer>
 
-      {/* QUICK ONLINE BORROW MODAL ON LANDING PAGE */}
+      {/* PHYSICAL COLLECTION BORROW MODAL ON LANDING PAGE */}
       {borrowModalBook && (
         <div
           className="fixed inset-0 z-50 bg-[#08111f]/70 flex items-center justify-center p-4"
@@ -857,7 +995,7 @@ export function LandingPage({
           <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full overflow-hidden shadow-xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-[#0c182c] text-white">
               <h3 id="landing-borrow-title" className="text-base font-semibold">
-                Layanan Peminjaman Manga Online
+                Layanan Peminjaman Koleksi Fisik
               </h3>
               <button
                 type="button"
@@ -880,7 +1018,7 @@ export function LandingPage({
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#ea580c]">
-                    {borrowModalBook.category} · {borrowModalBook.format}
+                    {borrowModalBook.category} · Koleksi Fisik (Tankōbon)
                   </p>
                   <h4 className="font-display text-lg font-bold uppercase text-[#0c182c] mt-0.5 leading-snug">
                     {borrowModalBook.title}
@@ -896,37 +1034,7 @@ export function LandingPage({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-2">
-                  Metode Peminjaman
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setBorrowNoteMode('digital')}
-                    className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-colors ${
-                      borrowNoteMode === 'digital'
-                        ? 'border-[#ff7a00] bg-orange-50 text-[#0c182c]'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    Manga Digital (E-Manga)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBorrowNoteMode('fisik')}
-                    className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-colors ${
-                      borrowNoteMode === 'fisik'
-                        ? 'border-[#ff7a00] bg-orange-50 text-[#0c182c]'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    Tankōbon Cetak (Ambil Rak)
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-2">
-                  Durasi Masa Pinjam
+                  Durasi Masa Pinjam Koleksi Fisik
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[3, 7, 14].map((days) => (
@@ -947,6 +1055,10 @@ export function LandingPage({
               </div>
 
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Lokasi Ambil Rak Fisik</span>
+                  <span className="font-semibold text-slate-950">{borrowModalBook.shelfLocation}</span>
+                </div>
                 <div className="flex items-center justify-between text-slate-600">
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-[#ea580c]" />
@@ -978,7 +1090,7 @@ export function LandingPage({
                   onClick={handleConfirmQuickBorrow}
                   className="px-5 py-2 text-sm font-semibold text-white bg-[#ff7a00] hover:bg-[#e56d00] rounded-lg disabled:opacity-60 transition-colors"
                 >
-                  {submittingBorrow ? 'Memproses...' : 'Konfirmasi Pinjam'}
+                  {submittingBorrow ? 'Memproses...' : 'Konfirmasi Pinjam Fisik'}
                 </button>
               ) : (
                 <button
@@ -994,6 +1106,9 @@ export function LandingPage({
           </div>
         </div>
       )}
+
+      {/* ONLINE MANGA READER MODAL */}
+      <MangaReaderModal book={readerBook} onClose={() => setReaderBook(null)} />
     </div>
   );
 }
